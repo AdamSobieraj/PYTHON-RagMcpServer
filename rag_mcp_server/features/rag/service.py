@@ -110,7 +110,7 @@ def _collection_schema(engine: RetrievalEngine, collection_name: str) -> Collect
         # Transient failure (e.g. store briefly down): return the degraded
         # schema WITHOUT caching it - the next query re-probes. Caching the
         # failure would kill the hybrid leg for the whole process lifetime.
-        logger.warning("Nie udało się odczytać schematu kolekcji", collection=collection_name, error=str(exc))
+        logger.warning("Failed to read collection schema", collection=collection_name, error=str(exc))
         return CollectionSchema(dense_vector=None, has_sparse=False)
     _SCHEMA_CACHE[collection_name] = schema
     return schema
@@ -161,13 +161,11 @@ def build_retrieval_request(
 
         if index is None:
             logger.warning(
-                "Hybryda: brak indeksu BM25 -- używam czystego wyszukiwania wektorowego",
+                "Hybrid: no BM25 index -- using pure vector search",
                 collection=collection_name,
             )
         else:
-            logger.warning(
-                "Hybryda: zapytanie nie zawiera tokenów ze słownika BM25 -- używam czystego wyszukiwania wektorowego"
-            )
+            logger.warning("Hybrid: the query contains no tokens from the BM25 vocabulary -- using pure vector search")
 
     return (
         RetrievalRequest(
@@ -205,30 +203,30 @@ def _format_search_results(points: Sequence[ScoredChunk]) -> str:
         payload = point.payload
 
         # Extract fields from the payload
-        content = payload.get("phrase") or payload.get("text") or "[BRAK TREŚCI]"
-        title = payload.get("title", "Bez tytułu")
-        source_path = payload.get("source", "Nieznane źródło")
+        content = payload.get("phrase") or payload.get("text") or "[NO CONTENT]"
+        title = payload.get("title", "No title")
+        source_path = payload.get("source", "Unknown source")
         url = payload.get("url", "-")
-        domain = payload.get("domain", "ogólna")
+        domain = payload.get("domain", "general")
         extension = payload.get("extension", "")
-        meta_id = payload.get("phrase_metadata_id", "brak-id")
+        meta_id = payload.get("phrase_metadata_id", "no-id")
 
         tags_list = payload.get("tags", [])
         tags_str = ", ".join(tags_list) if isinstance(tags_list, list) else str(tags_list)
 
         page = payload.get("page_number")
-        page_info = f", Strona: {page}" if page else ""
+        page_info = f", Page: {page}" if page else ""
 
         entry = (
-            f"--- DOKUMENT {i} (Relewancja: {point.score:.4f}) ---\n"
-            f"Tytuł: {title}\n"
-            f"Źródło (plik): {source_path}{page_info}\n"
+            f"--- DOCUMENT {i} (Relevance: {point.score:.4f}) ---\n"
+            f"Title: {title}\n"
+            f"Source (file): {source_path}{page_info}\n"
             f"URL: {url}\n"
-            f"Domena: {domain}\n"
-            f"Typ: {extension}\n"
-            f"Tagi: {tags_str}\n"
-            f"ID Fragmentu: {meta_id}\n"
-            f"Treść:\n{content.strip()}"
+            f"Domain: {domain}\n"
+            f"Type: {extension}\n"
+            f"Tags: {tags_str}\n"
+            f"Fragment ID: {meta_id}\n"
+            f"Content:\n{content.strip()}"
         )
         formatted_output.append(entry)
 
@@ -300,7 +298,7 @@ def run_generic_rag_with_metrics(
         query_engine = engine or get_query_engine()
         query_embedder = embedder or get_embedder()
 
-        logger.info("Szukam w kolekcji", query=query, collection=collection_name, strategy=strategy)
+        logger.info("Searching in collection", query=query, collection=collection_name, strategy=strategy)
 
         # STEP 1: Generate the query vector (with time measurement)
         query_vector, embedding_latency = _measure_embedding_time(query_embedder, query, clock_impl)
@@ -324,7 +322,7 @@ def run_generic_rag_with_metrics(
 
         # STEP 3: Handle empty results
         if not chunks:
-            no_results_msg = "Nie znaleziono relewantnych dokumentów w bazie"
+            no_results_msg = "No relevant documents found in the knowledge base"
             total_latency = MetricsCalculator.calculate_latency_ms(total_start, clock_impl.monotonic())
 
             empty_metrics = None
@@ -366,13 +364,13 @@ def run_generic_rag_with_metrics(
         return formatted_output, metrics
 
     except DomainError as exc:
-        logger.error("Błąd RAG", error=str(exc))
+        logger.error("RAG error", error=str(exc))
         _record_error_metrics()
         raise
     except Exception as exc:
-        logger.error("Błąd RAG (niespodziewany)", error=str(exc))
+        logger.error("RAG error (unexpected)", error=str(exc))
         _record_error_metrics()
-        raise DomainError(f"Błąd podczas przeszukiwania bazy wiedzy: {exc}") from exc
+        raise DomainError(f"Error while searching the knowledge base: {exc}") from exc
 
 
 # ==============================================================================

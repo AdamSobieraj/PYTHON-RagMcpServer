@@ -100,7 +100,7 @@ class McpToolsIntegrationTests(unittest.TestCase):
         )
 
         self.assertFalse(is_error)
-        self.assertIn("--- DOKUMENT 1 (Relewancja: 0.9100) ---", text)
+        self.assertIn("--- DOCUMENT 1 (Relevance: 0.9100) ---", text)
         self.assertIn("SEPA Credit Transfer — Authorization", text)
 
     def test_query_knowledge_base_blank_collection_returns_validation_message(self) -> None:
@@ -108,7 +108,7 @@ class McpToolsIntegrationTests(unittest.TestCase):
 
         # The tool never raises: the DomainError is translated to a user message.
         self.assertFalse(is_error)
-        self.assertIn("Nieprawidłowe parametry", text)
+        self.assertIn("Invalid parameters", text)
 
     def test_query_knowledge_base_not_found_returns_user_facing_message(self) -> None:
         bootstrap.set_query_engine(FakeEngine(error=NotFoundError("collection 'iso20022_chunks' not found")))
@@ -116,7 +116,7 @@ class McpToolsIntegrationTests(unittest.TestCase):
         is_error, text = self._call("query_knowledge_base", {"query": QUERY, "collection_name": COLLECTION})
 
         self.assertFalse(is_error)
-        self.assertIn("Nie znaleziono zasobu", text)
+        self.assertIn("Resource not found", text)
         self.assertIn("not found", text)
 
     def test_query_knowledge_base_unexpected_error_is_wrapped_and_formatted(self) -> None:
@@ -125,7 +125,7 @@ class McpToolsIntegrationTests(unittest.TestCase):
         is_error, text = self._call("query_knowledge_base", {"query": QUERY, "collection_name": COLLECTION})
 
         self.assertFalse(is_error)
-        self.assertIn("Błąd podczas przeszukiwania bazy wiedzy: boom", text)
+        self.assertIn("Error while searching the knowledge base: boom", text)
 
     def test_get_s3_markdown_document_returns_full_document(self) -> None:
         is_error, text = self._call("get_s3_markdown_document", {"s3_uri": S3_URI})
@@ -154,4 +154,4 @@ class McpToolsIntegrationTests(unittest.TestCase):
         )
 
         self.assertFalse(is_error)
-        self.assertIn("Nieprawidłowe parametry", text)
+        self.assertIn("Invalid parameters", text)

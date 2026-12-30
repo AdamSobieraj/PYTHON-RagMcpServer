@@ -86,7 +86,7 @@ class ConfigureLoggingTests(LoggingTestCase):
 class PiiMaskingInLogsTests(LoggingTestCase):
     def test_native_record_masks_event_and_string_values(self) -> None:
         configure_logging(level="info", json_output=True, stream=self.stream)
-        structlog.get_logger().info("Zapytanie", email=EMAIL, query=f"mail: {EMAIL}")
+        structlog.get_logger().info("Query", email=EMAIL, query=f"mail: {EMAIL}")
 
         out = self.stream.getvalue()
         self.assertNotIn(EMAIL, out)
@@ -94,7 +94,7 @@ class PiiMaskingInLogsTests(LoggingTestCase):
 
     def test_native_record_masks_string_tuple_values(self) -> None:
         configure_logging(level="info", json_output=True, stream=self.stream)
-        structlog.get_logger().info("Zapytanie", kontakt=(EMAIL, "operator"))
+        structlog.get_logger().info("Query", contact=(EMAIL, "operator"))
 
         out = self.stream.getvalue()
         self.assertNotIn(EMAIL, out)
@@ -103,7 +103,7 @@ class PiiMaskingInLogsTests(LoggingTestCase):
 
     def test_foreign_stdlib_record_with_percent_args_is_masked(self) -> None:
         configure_logging(level="info", json_output=True, stream=self.stream)
-        logging.getLogger("some.third.party").info("Kontakt: %s", EMAIL)
+        logging.getLogger("some.third.party").info("Contact: %s", EMAIL)
 
         out = self.stream.getvalue()
         self.assertNotIn(EMAIL, out)
@@ -112,9 +112,9 @@ class PiiMaskingInLogsTests(LoggingTestCase):
     def test_exception_traceback_is_masked(self) -> None:
         configure_logging(level="info", json_output=True, stream=self.stream)
         try:
-            raise ValueError(f"Klient: {EMAIL}")
+            raise ValueError(f"Client: {EMAIL}")
         except ValueError:
-            structlog.get_logger().exception("Wyjątek w logach")
+            structlog.get_logger().exception("Exception in logs")
 
         out = self.stream.getvalue()
         self.assertIn("ValueError", out)
@@ -125,7 +125,7 @@ class PiiMaskingInLogsTests(LoggingTestCase):
         configure_logging(level="info", json_output=True, stream=self.stream)
         structlog.contextvars.bind_contextvars(correlation_id="abc123")
         try:
-            structlog.get_logger().info("z korelacją")
+            structlog.get_logger().info("with correlation")
         finally:
             structlog.contextvars.clear_contextvars()
 

@@ -52,7 +52,7 @@ class PostgresConfig:
 
 
 POSTGRES_SCHEMA = """
-                  -- Tabela główna dla metryk retrieval
+                  -- Main table for retrieval metrics
                   CREATE TABLE IF NOT EXISTS rag_retrieval_metrics \
                   ( \
                       id \
@@ -126,7 +126,7 @@ POSTGRES_SCHEMA = """
 
                   CREATE INDEX IF NOT EXISTS idx_generation_timestamp ON rag_generation_metrics(timestamp);
 
--- Tabela dla pełnych pipeline metrics
+-- Table for full pipeline metrics
                   CREATE TABLE IF NOT EXISTS rag_full_metrics \
                   ( \
                       id \
@@ -197,7 +197,7 @@ POSTGRES_SCHEMA = """
                   CREATE INDEX IF NOT EXISTS idx_chunking_strategy ON rag_chunking_metrics(strategy); \
                   CREATE INDEX IF NOT EXISTS idx_chunking_timestamp ON rag_chunking_metrics(timestamp); \
 
-                  -- Tabela dla metryk kosztów (token usage + cost per model/sekcja)
+                  -- Table for cost metrics (token usage + cost per model/section)
                   CREATE TABLE IF NOT EXISTS rag_cost_metrics \
                   ( \
                       id UUID PRIMARY KEY DEFAULT gen_random_uuid(), \
@@ -283,14 +283,14 @@ class PostgresMetricsRepository(IMetricsRepository):
             )
 
             logger.info(
-                "PostgreSQL pool utworzony",
+                "PostgreSQL pool created",
                 host=conn_params["host"],
                 port=conn_params["port"],
                 database=conn_params["database"],
             )
 
         except Error as e:
-            logger.error("Błąd inicjalizacji PostgreSQL pool", error=str(e))
+            logger.error("PostgreSQL pool initialization error", error=str(e))
             raise
 
     @contextmanager
@@ -299,7 +299,7 @@ class PostgresMetricsRepository(IMetricsRepository):
         if self._pool is None:
             self._initialize_pool()
         if self._pool is None:
-            raise RuntimeError("Pool połączeń PostgreSQL nie został zainicjalizowany")
+            raise RuntimeError("The PostgreSQL connection pool was not initialized")
         connection_pool = self._pool
 
         conn = None
@@ -322,10 +322,10 @@ class PostgresMetricsRepository(IMetricsRepository):
             with self._get_connection() as conn:
                 with conn.cursor() as cursor:
                     cursor.execute(POSTGRES_SCHEMA)
-            logger.info("Schemat PostgreSQL zainicjalizowany")
+            logger.info("PostgreSQL schema initialized")
             return True
         except Error as e:
-            logger.error("Błąd inicjalizacji schematu", error=str(e))
+            logger.error("Schema initialization error", error=str(e))
             return False
 
     def test_connection(self) -> bool:
@@ -335,10 +335,10 @@ class PostgresMetricsRepository(IMetricsRepository):
                 with conn.cursor() as cursor:
                     cursor.execute("SELECT 1")
                     cursor.fetchone()
-            logger.info("Test połączenia PostgreSQL", result="OK")
+            logger.info("PostgreSQL connection test", result="OK")
             return True
         except Error as e:
-            logger.error("Test połączenia PostgreSQL", result="FAILED", error=str(e))
+            logger.error("PostgreSQL connection test", result="FAILED", error=str(e))
             return False
 
     def insert_retrieval_metrics(self, metrics: RetrievalMetrics) -> Optional[int]:
@@ -362,10 +362,10 @@ class PostgresMetricsRepository(IMetricsRepository):
                     if row is None:
                         return None
                     record_id = int(row[0])
-                    logger.debug("Metryki retrieval zapisane", record_id=record_id)
+                    logger.debug("Retrieval metrics saved", record_id=record_id)
                     return record_id
         except Error as e:
-            logger.error("Błąd zapisu metryk retrieval", error=str(e))
+            logger.error("Error saving retrieval metrics", error=str(e))
             return None
 
     def insert_generation_metrics(
@@ -390,10 +390,10 @@ class PostgresMetricsRepository(IMetricsRepository):
                     if row is None:
                         return None
                     record_id = int(row[0])
-                    logger.debug("Metryki generation zapisane", record_id=record_id)
+                    logger.debug("Generation metrics saved", record_id=record_id)
                     return record_id
         except Error as e:
-            logger.error("Błąd zapisu metryk generation", error=str(e))
+            logger.error("Error saving generation metrics", error=str(e))
             return None
 
     def insert_full_metrics(self, metrics: FullRAGMetrics) -> Optional[int]:
@@ -427,11 +427,11 @@ class PostgresMetricsRepository(IMetricsRepository):
                     if row is None:
                         return None
                     full_id = int(row[0])
-                    logger.debug("Full metrics zapisane", record_id=full_id)
+                    logger.debug("Full metrics saved", record_id=full_id)
                     return full_id
 
         except Error as e:
-            logger.error("Błąd zapisu full metrics", error=str(e))
+            logger.error("Error saving full metrics", error=str(e))
             return None
 
     def get_retrieval_metrics(
@@ -484,7 +484,7 @@ class PostgresMetricsRepository(IMetricsRepository):
                     results = cursor.fetchall()
                     return [retrieval_metrics_from_row(row) for row in results]
         except Error as e:
-            logger.error("Błąd odczytu metryk", error=str(e))
+            logger.error("Error reading metrics", error=str(e))
             return []
 
     def get_generation_metrics(self, limit: int = 100) -> list[GenerationMetrics]:
@@ -508,7 +508,7 @@ class PostgresMetricsRepository(IMetricsRepository):
                     results = cursor.fetchall()
                     return [generation_metrics_from_row(row) for row in results]
         except Error as e:
-            logger.error("Błąd odczytu metryk generation", error=str(e))
+            logger.error("Error reading generation metrics", error=str(e))
             return []
 
     def get_aggregated_stats(self, hours: Optional[int] = 24, collection_name: Optional[str] = None) -> MetricsStats:
@@ -568,7 +568,7 @@ class PostgresMetricsRepository(IMetricsRepository):
                     )
 
         except Error as e:
-            logger.error("Błąd agregacji", error=str(e))
+            logger.error("Error aggregating", error=str(e))
             return MetricsStats(
                 total_queries=0,
                 avg_latency_ms=0,
@@ -610,10 +610,10 @@ class PostgresMetricsRepository(IMetricsRepository):
                     if row is None:
                         return None
                     record_id = int(row[0])
-                    logger.debug("Metryki chunkingu zapisane", record_id=record_id)
+                    logger.debug("Chunking metrics saved", record_id=record_id)
                     return record_id
         except Error as e:
-            logger.error("Błąd zapisu metryk chunkingu", error=str(e))
+            logger.error("Error saving chunking metrics", error=str(e))
             return None
 
     def get_chunking_metrics(
@@ -652,7 +652,7 @@ class PostgresMetricsRepository(IMetricsRepository):
                     results = cursor.fetchall()
                     return [chunking_metrics_from_row(row) for row in results]
         except Error as e:
-            logger.error("Błąd odczytu metryk chunkingu", error=str(e))
+            logger.error("Error reading chunking metrics", error=str(e))
             return []
 
     def insert_chunking_metrics_manual(self, metrics: ChunkingRunMetrics) -> Optional[int]:
@@ -686,14 +686,14 @@ class PostgresMetricsRepository(IMetricsRepository):
                         return None
                     record_id = int(row[0])
                     logger.debug(
-                        "Metryki manualne chunkingu zapisane",
+                        "Manual chunking metrics saved",
                         record_id=record_id,
                         experiment_id=metrics.experiment_id,
                         strategy=metrics.strategy,
                     )
                     return record_id
         except Error as e:
-            logger.error("Błąd zapisu manualnych metryk chunkingu", error=str(e))
+            logger.error("Error saving manual chunking metrics", error=str(e))
             return None
 
     def get_chunking_metrics_manual(
@@ -724,7 +724,7 @@ class PostgresMetricsRepository(IMetricsRepository):
                     results = cursor.fetchall()
                     return [chunking_metrics_from_row(row) for row in results]
         except Error as e:
-            logger.error("Błąd odczytu manualnych metryk chunkingu", error=str(e))
+            logger.error("Error reading manual chunking metrics", error=str(e))
             return []
 
     def insert_cost_metrics(self, metrics: CostMetrics) -> Optional[int]:
@@ -745,18 +745,18 @@ class PostgresMetricsRepository(IMetricsRepository):
                     cursor.execute(query, data)
                     row = cursor.fetchone()
                     # PK tej tabeli to UUID (nie int), a kontrakt portu
-                    # zwraca Optional[int]; żaden caller nie łączy wierszy
-                    # po tym id, więc zwracamy None i tylko logujemy id.
+                    # returns Optional[int]; no caller joins rows
+                    # by this id, so we return None and only log the id.
                     if row is not None:
                         logger.debug(
-                            "Metryki kosztów zapisane",
+                            "Cost metrics saved",
                             id=str(row[0]),
                             section=metrics.section,
                             model=metrics.model,
                         )
                     return None
         except Error as e:
-            logger.error("Błąd zapisu metryk kosztów", error=str(e))
+            logger.error("Error saving cost metrics", error=str(e))
             return None
 
     def get_cost_metrics(
@@ -787,11 +787,11 @@ class PostgresMetricsRepository(IMetricsRepository):
                     results = cursor.fetchall()
                     return [cost_metrics_from_row(row) for row in results]
         except Error as e:
-            logger.error("Błąd odczytu metryk kosztów", error=str(e))
+            logger.error("Error reading cost metrics", error=str(e))
             return []
 
     def close(self) -> None:
         """Implementation: close connections"""
         if self._pool:
             self._pool.closeall()
-            logger.info("PostgreSQL pool zamknięty")
+            logger.info("PostgreSQL pool closed")

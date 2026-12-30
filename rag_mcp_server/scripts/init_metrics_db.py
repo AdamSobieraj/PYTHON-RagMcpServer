@@ -18,39 +18,39 @@ def main() -> None:
     """Initialize the RAG metrics storage."""
 
     print("=" * 70)
-    print("         INICJALIZACJA BAZY DANYCH METRYK RAG")
+    print("         RAG METRICS DATABASE INITIALIZATION")
     print("=" * 70)
 
     repository = None
     try:
         repository = get_repository()
 
-        print(f"\n[INFO] Typ storage: {repository.__class__.__name__}")
+        print(f"\n[INFO] Storage type: {repository.__class__.__name__}")
 
-        print("\n[1/2] Testowanie polaczenia...")
+        print("\n[1/2] Testing the connection...")
         if not repository.test_connection():
-            print("\n[ERROR] Nie mozna polaczyc sie z storage.")
-            print("Sprawdz konfiguracje w .env")
+            print("\n[ERROR] Could not connect to storage.")
+            print("Check the configuration in .env")
             sys.exit(1)
 
-        print("[OK] Polaczenie dziala")
+        print("[OK] Connection works")
 
-        print("\n[2/2] Inicjalizacja schematu...")
+        print("\n[2/2] Initializing schema...")
         if not repository.initialize_schema():
-            print("\n[ERROR] Nie mozna zainicjalizowac schematu.")
+            print("\n[ERROR] Could not initialize the schema.")
             sys.exit(1)
 
-        print("[OK] Schemat zainicjalizowany")
+        print("[OK] Schema initialized")
 
         print("\n" + "=" * 70)
-        print("         INICJALIZACJA ZAKONCZONA POMYSLNIE")
+        print("         INITIALIZATION COMPLETED SUCCESSFULLY")
         print("=" * 70)
-        print("\nMozesz teraz uruchomic:")
+        print("\nYou can now run:")
         print("  python -m rag_mcp_server")
         print("=" * 70)
 
     except Exception as exc:
-        print(f"\n[ERROR] Blad inicjalizacji: {exc}", file=sys.stderr)
+        print(f"\n[ERROR] Initialization error: {exc}", file=sys.stderr)
         sys.exit(1)
     finally:
         if repository is not None:

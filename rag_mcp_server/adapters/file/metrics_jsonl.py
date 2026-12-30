@@ -39,7 +39,7 @@ class FileMetricsRepository(IMetricsRepository):
         """Ensure the file exists"""
         if not self.file_path.exists():
             self.file_path.touch()
-            logger.info("Utworzono plik metryk", path=str(self.file_path))
+            logger.info("Created metrics file", path=str(self.file_path))
 
     def initialize_schema(self) -> bool:
         """Implementation: a file has no schema"""
@@ -63,7 +63,7 @@ class FileMetricsRepository(IMetricsRepository):
             # For a file, we return the timestamp as the "ID"
             return int(self._clock.now().timestamp() * 1000)
         except Exception as e:
-            logger.error("Błąd zapisu do pliku", error=str(e))
+            logger.error("Error writing to file", error=str(e))
             return None
 
     def insert_generation_metrics(
@@ -76,7 +76,7 @@ class FileMetricsRepository(IMetricsRepository):
                 f.write(json.dumps(data) + "\n")
             return int(self._clock.now().timestamp() * 1000)
         except Exception as e:
-            logger.error("Błąd zapisu generation metrics", error=str(e))
+            logger.error("Error saving generation metrics", error=str(e))
             return None
 
     def insert_full_metrics(self, metrics: FullRAGMetrics) -> Optional[int]:
@@ -86,7 +86,7 @@ class FileMetricsRepository(IMetricsRepository):
                 f.write(metrics.to_json() + "\n")
             return int(self._clock.now().timestamp() * 1000)
         except Exception as e:
-            logger.error("Błąd zapisu full metrics", error=str(e))
+            logger.error("Error saving full metrics", error=str(e))
             return None
 
     def get_retrieval_metrics(
@@ -128,9 +128,7 @@ class FileMetricsRepository(IMetricsRepository):
                                 if timestamp < cutoff:
                                     continue
                             except (TypeError, ValueError):
-                                logger.warning(
-                                    "Zignorowano wiersz z niepoprawnym timestampem", path=str(self.file_path)
-                                )
+                                logger.warning("Ignored row with an invalid timestamp", path=str(self.file_path))
                                 continue
 
                         metrics.append(data)
@@ -140,10 +138,10 @@ class FileMetricsRepository(IMetricsRepository):
             return [retrieval_metrics_from_row(m) for m in metrics[:limit]]
 
         except FileNotFoundError:
-            logger.warning("Plik metryk nie istnieje", path=str(self.file_path))
+            logger.warning("The metrics file does not exist", path=str(self.file_path))
             return []
         except Exception as e:
-            logger.error("Błąd odczytu metryk", error=str(e))
+            logger.error("Error reading metrics", error=str(e))
             return []
 
     def get_aggregated_stats(self, hours: Optional[int] = 24, collection_name: Optional[str] = None) -> MetricsStats:
@@ -199,7 +197,7 @@ class FileMetricsRepository(IMetricsRepository):
                 f.write(metrics.to_json() + "\n")
             return int(self._clock.now().timestamp() * 1000)
         except Exception as e:
-            logger.error("Błąd zapisu metryk chunking", error=str(e))
+            logger.error("Error saving chunking metrics", error=str(e))
             return None
 
     def get_chunking_metrics(
@@ -224,10 +222,10 @@ class FileMetricsRepository(IMetricsRepository):
                         continue
                     records.append(data)
         except FileNotFoundError:
-            logger.warning("Plik metryk nie istnieje", path=str(self.file_path))
+            logger.warning("The metrics file does not exist", path=str(self.file_path))
             return []
         except Exception as e:
-            logger.error("Błąd odczytu metryk chunking", error=str(e))
+            logger.error("Error reading chunking metrics", error=str(e))
             return []
 
         records.sort(key=lambda x: str(x.get("timestamp", "")), reverse=True)
@@ -241,7 +239,7 @@ class FileMetricsRepository(IMetricsRepository):
                 f.write(json.dumps({**metrics.to_dict(), "manual": True}) + "\n")
             return int(self._clock.now().timestamp() * 1000)
         except Exception as e:
-            logger.error("Błąd zapisu manualnych metryk chunkingu", error=str(e))
+            logger.error("Error saving manual chunking metrics", error=str(e))
             return None
 
     def get_chunking_metrics_manual(
@@ -263,10 +261,10 @@ class FileMetricsRepository(IMetricsRepository):
                         continue
                     records.append(data)
         except FileNotFoundError:
-            logger.warning("Plik metryk nie istnieje", path=str(self.file_path))
+            logger.warning("The metrics file does not exist", path=str(self.file_path))
             return []
         except Exception as e:
-            logger.error("Błąd odczytu manualnych metryk chunkingu", error=str(e))
+            logger.error("Error reading manual chunking metrics", error=str(e))
             return []
 
         records.sort(key=lambda x: str(x.get("timestamp", "")), reverse=True)
@@ -279,7 +277,7 @@ class FileMetricsRepository(IMetricsRepository):
                 f.write(metrics.to_json() + "\n")
             return int(self._clock.now().timestamp() * 1000)
         except Exception as e:
-            logger.error("Błąd zapisu metryk kosztów", error=str(e))
+            logger.error("Error saving cost metrics", error=str(e))
             return None
 
     def get_generation_metrics(self, limit: int = 100) -> list[GenerationMetrics]:
@@ -297,10 +295,10 @@ class FileMetricsRepository(IMetricsRepository):
                         continue
                     records.append(data)
         except FileNotFoundError:
-            logger.warning("Plik metryk nie istnieje", path=str(self.file_path))
+            logger.warning("The metrics file does not exist", path=str(self.file_path))
             return []
         except Exception as e:
-            logger.error("Błąd odczytu metryk generation", error=str(e))
+            logger.error("Error reading generation metrics", error=str(e))
             return []
 
         records.sort(key=lambda x: str(x.get("timestamp", "")), reverse=True)
@@ -327,10 +325,10 @@ class FileMetricsRepository(IMetricsRepository):
                         continue
                     records.append(data)
         except FileNotFoundError:
-            logger.warning("Plik metryk nie istnieje", path=str(self.file_path))
+            logger.warning("The metrics file does not exist", path=str(self.file_path))
             return []
         except Exception as e:
-            logger.error("Błąd odczytu metryk kosztów", error=str(e))
+            logger.error("Error reading cost metrics", error=str(e))
             return []
 
         records.sort(key=lambda x: str(x.get("timestamp", "")), reverse=True)

@@ -71,10 +71,10 @@ class RagFlowIntegrationTests(unittest.TestCase):
         output, metrics = run_generic_rag_with_metrics(QUERY, COLLECTION, top_k=5)
 
         # The formatted output a client (or LLM) would consume.
-        self.assertIn("--- DOKUMENT 1 (Relewancja: 0.9100) ---", output)
+        self.assertIn("--- DOCUMENT 1 (Relevance: 0.9100) ---", output)
         self.assertIn("SEPA Credit Transfer — Authorization", output)
         self.assertIn("The SEPA Credit Transfer authorization flow", output)
-        self.assertIn("--- DOKUMENT 2 (Relewancja: 0.8200) ---", output)
+        self.assertIn("--- DOCUMENT 2 (Relevance: 0.8200) ---", output)
 
         # The typed metrics object returned by the service.
         assert metrics is not None  # metrics collector is enabled (repository attached)
@@ -96,7 +96,7 @@ class RagFlowIntegrationTests(unittest.TestCase):
 
         output, metrics = run_generic_rag_with_metrics(QUERY, COLLECTION)
 
-        self.assertIn("Nie znaleziono relewantnych dokumentów", output)
+        self.assertIn("No relevant documents found in the knowledge base", output)
         assert metrics is not None
         self.assertEqual(metrics.num_results, 0)
 

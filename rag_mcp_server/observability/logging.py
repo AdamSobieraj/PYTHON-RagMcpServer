@@ -44,7 +44,7 @@ def _mask_event(logger: object, method_name: str, event_dict: EventDict) -> Even
     """Mask PII in the event string and every string value before rendering.
 
     Also masks ``positional_args`` (stdlib %-style calls such as
-    ``logger.info("Kontakt: %s", email)``) because the renderer substitutes
+    ``logger.info("Contact: %s", email)``) because the renderer substitutes
     them into the event *after* this processor runs.
     """
     event_dict["event"] = mask_pii(event_dict.get("event"))

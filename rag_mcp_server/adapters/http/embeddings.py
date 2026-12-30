@@ -47,9 +47,9 @@ def _domain_error_for_status(status_code: int, body_excerpt: str) -> DomainError
     """Map a non-2xx embeddings HTTP status to a domain error."""
     detail = f"HTTP {status_code}" + (f": {body_excerpt}" if body_excerpt else "")
     if status_code in (401, 403):
-        return UnauthorizedError(f"Odmowa dostępu do serwera embeddingów. {detail}")
+        return UnauthorizedError(f"Access to the embedding server was denied. {detail}")
     if status_code == 404:
-        return NotFoundError(f"Endpoint embeddingów nie istnieje. {detail}")
+        return NotFoundError(f"The embedding endpoint does not exist. {detail}")
     if status_code == 409:
         return ConflictError(detail)
     if status_code in (408, 425, 429) or status_code >= 500:
@@ -84,9 +84,9 @@ class LocalEmbeddingClient(Embeddings):
         clock: Clock | None = None,
     ) -> None:
         if not base_url:
-            raise ValidationError("Brak URL serwera embeddingów: podaj base_url lub ustaw EMBEDDING_BASE_URL")
+            raise ValidationError("No embedding server URL: provide base_url or set EMBEDDING_BASE_URL")
         if dimensions is None:
-            raise ValidationError("Brak wymiarowości embeddingów: podaj dimensions lub ustaw EMBEDDING_DIM")
+            raise ValidationError("No embedding dimensionality: provide dimensions or set EMBEDDING_DIM")
 
         self.base_url = base_url
         self.api_key = api_key
@@ -194,7 +194,7 @@ class LocalEmbeddingClient(Embeddings):
         try:
             response = self._client.post(self.endpoint_url, json=payload, timeout=self.timeout)
         except httpx.HTTPError as exc:
-            raise TransientError(f"Problem z połączeniem z serwerem embeddingów: {exc}") from exc
+            raise TransientError(f"Connection problem with the embedding server: {exc}") from exc
 
         if 200 <= response.status_code < 300:
             return self._parse_success(response, payload)
@@ -203,7 +203,7 @@ class LocalEmbeddingClient(Embeddings):
         # send a single-element list on the next attempt instead.
         if response.status_code == 400 and isinstance(payload.get("input"), str):
             payload["input"] = [payload["input"]]
-            raise TransientError("HTTP 400 -- serwer oczekuje listy tekstu; ponawiam z listą.")
+            raise TransientError("HTTP 400 -- the server expects a list of texts; retrying with a list.")
 
         raise _domain_error_for_status(response.status_code, response.text[:300])
 
@@ -226,15 +226,15 @@ class LocalEmbeddingClient(Embeddings):
         try:
             raw: object = response.json()
         except ValueError as exc:  # JSONDecodeError is a ValueError subclass
-            raise ValidationError(f"Odpowiedź serwera embeddingów nie jest poprawnym JSON: {exc}") from exc
+            raise ValidationError(f"The embedding server response is not valid JSON: {exc}") from exc
 
         try:
             body = EmbeddingResponse.model_validate(raw)
         except PydanticValidationError as exc:
-            raise ValidationError(f"Nieprawidłowy format odpowiedzi serwera embeddingów: {exc}") from exc
+            raise ValidationError(f"Invalid format of the embedding server response: {exc}") from exc
 
         if not body.data:
-            raise ValidationError("Odpowiedź serwera embeddingów nie zawiera wektorów ('data' jest puste).")
+            raise ValidationError("The embedding server response contains no vectors ('data' is empty).")
 
         # The response must cover ALL input texts and every vector must have
         # the expected dimension - otherwise the caller would silently work
@@ -243,14 +243,14 @@ class LocalEmbeddingClient(Embeddings):
         expected_count = len(input_value) if isinstance(input_value, list) else 1
         if len(body.data) != expected_count:
             raise ValidationError(
-                f"Liczba zwróconych wektorów ({len(body.data)}) "
-                f"nie zgadza się z liczbą wysłanych tekstów ({expected_count})."
+                f"The number of returned vectors ({len(body.data)}) "
+                f"does not match the number of sent texts ({expected_count})."
             )
         for item in body.data:
             if len(item.embedding) != self.dimensions:
                 raise ValidationError(
-                    f"Wymiar zwróconego wektora ({len(item.embedding)}) "
-                    f"nie zgadza się z wymiarem oczekiwanym ({self.dimensions})."
+                    f"The dimension of the returned vector ({len(item.embedding)}) "
+                    f"does not match the expected dimension ({self.dimensions})."
                 )
 
         self._log_cost(body, payload)
@@ -310,7 +310,7 @@ class LocalEmbeddingClient(Embeddings):
             batch = clean_texts[i : i + self.batch_size]
             payload: dict[str, object] = {"input": batch, "model": self.model}
 
-            logger.debug("Wysyłam batch embeddingów", batch_no=i // self.batch_size + 1, texts=len(batch))
+            logger.debug("Sending an embedding batch", batch_no=i // self.batch_size + 1, texts=len(batch))
             batch_embeddings = self._post_with_retry(payload)
             self.texts_embedded += len(batch)
             all_embeddings.extend(batch_embeddings)

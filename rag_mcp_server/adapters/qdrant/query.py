@@ -45,7 +45,7 @@ def _translate_qdrant_error(exc: BaseException) -> DomainError:
         if status in (401, 403):
             return UnauthorizedError(detail)
         if status == 404:
-            return NotFoundError(f"Kolekcja nie istnieje lub zasób nie został znaleziony. {detail}")
+            return NotFoundError(f"Collection does not exist or the resource was not found. {detail}")
         if status == 409:
             return ConflictError(detail)
         if status is None or status in (408, 429) or status >= 500:
@@ -53,9 +53,9 @@ def _translate_qdrant_error(exc: BaseException) -> DomainError:
         return ValidationError(detail)
 
     if isinstance(exc, httpx.HTTPError):
-        return TransientError(f"Problem z połączeniem z Qdrant: {exc}")
+        return TransientError(f"Connection problem with Qdrant: {exc}")
 
-    return DomainError(f"Nieoczekiwany błąd Qdrant: {exc}")
+    return DomainError(f"Unexpected Qdrant error: {exc}")
 
 
 class QdrantQueryEngine:

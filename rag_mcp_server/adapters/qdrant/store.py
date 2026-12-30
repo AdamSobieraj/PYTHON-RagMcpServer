@@ -34,16 +34,16 @@ class QdrantDatabaseStore:
         """
         try:
             if not self.client.collection_exists(self.collection_name):
-                logger.info("Tworzenie kolekcji", collection=self.collection_name, dim=self.vector_size)
+                logger.info("Creating collection", collection=self.collection_name, dim=self.vector_size)
                 self.client.create_collection(
                     collection_name=self.collection_name,
                     vectors_config={"dense": VectorParams(size=self.vector_size, distance=Distance.COSINE)},
                     sparse_vectors_config={"sparse": SparseVectorParams()},
                 )
             else:
-                logger.info("Kolekcja już istnieje", collection=self.collection_name)
+                logger.info("Collection already exists", collection=self.collection_name)
         except Exception as e:
-            logger.error("Błąd inicjalizacji Qdrant", error=str(e))
+            logger.error("Qdrant initialization error", error=str(e))
             raise
 
     def dense_vector_name(self) -> str | None:
@@ -57,7 +57,7 @@ class QdrantDatabaseStore:
                 return "dense"
             return None
         except Exception as e:
-            logger.warning("Nie udało się odczytać schematu kolekcji", error=str(e))
+            logger.warning("Failed to read collection schema", error=str(e))
             return None
 
     def count(self) -> int:
@@ -89,7 +89,7 @@ class QdrantDatabaseStore:
                     point_id = str(uuid.UUID(hex=raw_id))
                 except ValueError:
                     # If it is not hex, keep it as is (if it is a string) or generate a new one
-                    logger.warning("Nieprawidłowy format ID -- generuję nowy UUID", raw_id=str(raw_id))
+                    logger.warning("Invalid ID format -- generating a new UUID", raw_id=str(raw_id))
                     pass
 
             # 2. Prepare the Payload (flat structure)
@@ -113,11 +113,11 @@ class QdrantDatabaseStore:
 
         try:
             self.client.upsert(collection_name=self.collection_name, points=points)
-            logger.info("Zapisano wektory", count=len(points), sample_id=str(points[0].id))
+            logger.info("Vectors saved", count=len(points), sample_id=str(points[0].id))
         except Exception as e:
             # Vendor error -> domain error at the boundary (retry keys off TransientError).
-            logger.error("Błąd zapisu do Qdrant", error=str(e))
-            raise TransientError(f"Qdrant: nie udało się zapisać wektorów: {e}") from e
+            logger.error("Qdrant write error", error=str(e))
+            raise TransientError(f"Qdrant: failed to save vectors: {e}") from e
 
     def search(self, query_vector: List[float], limit: int = 5) -> List[Dict[str, Any]]:
         """
@@ -162,5 +162,5 @@ class QdrantDatabaseStore:
 
         except Exception as e:
             # Vendor error -> domain error at the boundary (retry keys off TransientError).
-            logger.error("Błąd wyszukiwania w Qdrant", error=str(e))
-            raise TransientError(f"Qdrant: błąd wyszukiwania: {e}") from e
+            logger.error("Qdrant search error", error=str(e))
+            raise TransientError(f"Qdrant: search error: {e}") from e

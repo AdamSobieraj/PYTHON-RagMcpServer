@@ -367,7 +367,7 @@ class Bm25Index:
         self.vocab = {t: i for i, t in enumerate(sorted_tokens)}
         self.df = [df[t] for t in sorted_tokens]
         self.doc_len = [len(t) for t in doc_token_counts]
-        logger.info("BM25: zbudowany indeks", docs=self.n_docs, vocab_tokens=len(self.vocab), avgdl=self.avgdl)
+        logger.info("BM25: index built", docs=self.n_docs, vocab_tokens=len(self.vocab), avgdl=self.avgdl)
 
     # ------------------------------------------------------------------
     # Scoring
@@ -441,7 +441,7 @@ class Bm25Index:
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(created_at), f, ensure_ascii=False, indent=1)
-        logger.info("BM25: zapisano indeks", path=str(path))
+        logger.info("BM25: index saved", path=str(path))
 
     @classmethod
     def from_dict(cls, data: Dict[str, object]) -> "Bm25Index":
@@ -475,7 +475,7 @@ class Bm25Index:
         except FileNotFoundError:
             return None
         except Exception as e:
-            logger.error("BM25: błąd odczytu indeksu", path=str(path), error=str(e))
+            logger.error("BM25: error reading index", path=str(path), error=str(e))
             return None
 
 

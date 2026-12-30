@@ -49,7 +49,7 @@ def _restore_env(saved: dict[str, str | None]) -> None:
             os.environ[key] = value
 
 
-@unittest.skipUnless(docker_available(), "Docker niedostępny (warstwa Testcontainers)")
+@unittest.skipUnless(docker_available(), "Docker unavailable (Testcontainers tier)")
 class PostgresMetricsRepositoryContractTests(unittest.TestCase, _MetricsRepositoryContract):
     """The shared IMetricsRepository contract against a real PostgreSQL container."""
 

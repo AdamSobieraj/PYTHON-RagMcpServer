@@ -25,7 +25,7 @@ COLLECTION = "contract_chunks"
 REST_PORT = 6333
 
 
-@unittest.skipUnless(docker_available(), "Docker niedostępny (warstwa Testcontainers)")
+@unittest.skipUnless(docker_available(), "Docker unavailable (Testcontainers tier)")
 class QdrantQueryEngineContractTests(unittest.TestCase, _RetrievalEngineContract):
     """The shared RetrievalEngine contract against a real Qdrant container."""
 

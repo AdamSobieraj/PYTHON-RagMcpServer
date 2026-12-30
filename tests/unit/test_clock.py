@@ -97,9 +97,9 @@ class RagPipelineClockTests(ClockTestCase):
         clock = FakeClock()
         output, metrics = self._run(clock, FakeEngine(chunks=chunks))
 
-        self.assertIn("DOKUMENT 1", output)
+        self.assertIn("DOCUMENT 1", output)
         self.assertIn("treść odpowiedzi", output)
-        assert metrics is not None, "metryki powinny być zapisane przy aktywnym repository"
+        assert metrics is not None, "metrics should be recorded with an active repository"
         self.assertEqual(metrics.latency_ms, 5000)
         self.assertEqual(metrics.embedding_latency_ms, 1000)
         self.assertEqual(metrics.search_latency_ms, 1000)
@@ -113,8 +113,8 @@ class RagPipelineClockTests(ClockTestCase):
         clock = FakeClock()
         output, metrics = self._run(clock, FakeEngine(chunks=[]))
 
-        self.assertIn("Nie znaleziono", output)
-        assert metrics is not None, "metryki powinny być zapisane przy aktywnym repository"
+        self.assertIn("No relevant documents found", output)
+        assert metrics is not None, "metrics should be recorded with an active repository"
         self.assertEqual(metrics.num_results, 0)
         self.assertEqual(metrics.top_scores, [])
         self.assertEqual(metrics.latency_ms, 5000)
@@ -123,7 +123,7 @@ class RagPipelineClockTests(ClockTestCase):
 
     def test_error_path_records_error_metrics_and_reraises(self) -> None:
         clock = FakeClock()
-        engine = FakeEngine(error=NotFoundError("Brak kolekcji"))
+        engine = FakeEngine(error=NotFoundError("Collection not found"))
 
         with self.assertRaises(NotFoundError):
             self._run(clock, engine)
@@ -141,7 +141,7 @@ class RagPipelineClockTests(ClockTestCase):
         chunks = [ScoredChunk(id="p1", score=0.9, payload={"phrase": "treść odpowiedzi"})]
         output, metrics = self._run(clock, FakeEngine(chunks=chunks))
 
-        self.assertIn("DOKUMENT 1", output)
+        self.assertIn("DOCUMENT 1", output)
         self.assertIsNone(metrics)
 
 

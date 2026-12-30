@@ -12,7 +12,7 @@ NIP = "5213007264"
 
 class MaskPiiTests(unittest.TestCase):
     def test_email_is_masked_with_first_local_char(self) -> None:
-        self.assertEqual(mask_pii(f"Kontakt: {EMAIL}"), "Kontakt: j***@example.com")
+        self.assertEqual(mask_pii(f"Contact: {EMAIL}"), "Contact: j***@example.com")
 
     def test_email_preserves_domain_case(self) -> None:
         self.assertEqual(mask_pii("abc@Example.COM"), "a***@Example.COM")
@@ -23,7 +23,7 @@ class MaskPiiTests(unittest.TestCase):
         self.assertEqual(mask_pii(f"mail {PESEL}@dom.pl"), "mail 1***@dom.pl")
 
     def test_iban_keeps_prefix_and_suffix(self) -> None:
-        self.assertEqual(mask_pii(f"IBAN {IBAN} koniec"), "IBAN PL61****8052 koniec")
+        self.assertEqual(mask_pii(f"IBAN {IBAN} end"), "IBAN PL61****8052 end")
 
     def test_pesel_keeps_last_two_digits(self) -> None:
         self.assertEqual(mask_pii(f"PESEL: {PESEL}"), "PESEL: ****01")
@@ -38,8 +38,8 @@ class MaskPiiTests(unittest.TestCase):
         self.assertEqual(mask_pii("+48-123-456-789"), "****89")
 
     def test_multiple_patterns_in_one_string(self) -> None:
-        text = f"{EMAIL} i +48 123 456 789 oraz {IBAN}"
-        self.assertEqual(mask_pii(text), "j***@example.com i ****89 oraz PL61****8052")
+        text = f"{EMAIL} and +48 123 456 789 and {IBAN}"
+        self.assertEqual(mask_pii(text), "j***@example.com and ****89 and PL61****8052")
 
     def test_clean_text_is_unchanged(self) -> None:
         self.assertEqual(mask_pii("Hello world, 2026!"), "Hello world, 2026!")

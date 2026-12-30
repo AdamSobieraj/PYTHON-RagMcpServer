@@ -59,7 +59,7 @@ def build_sparse_vectors(
         if offset is None:
             break
     if not documents:
-        raise RuntimeError(f"Kolekcja '{collection_name}' jest pusta -- nic do zaindeksowania.")
+        raise RuntimeError(f"Collection '{collection_name}' is empty -- nothing to index.")
 
     # 2. Build
     index = Bm25Index(collection_name)
@@ -88,12 +88,12 @@ def build_sparse_vectors(
             client.update_vectors(collection_name=collection_name, points=batch)
             updated += len(batch)
             batch = []
-            logger.info("BM25: zapisano wektory sparse (partia)", updated=updated, total=len(documents))
+            logger.info("BM25: sparse vectors saved (batch)", updated=updated, total=len(documents))
     if batch:
         client.update_vectors(collection_name=collection_name, points=batch)
         updated += len(batch)
     logger.info(
-        "BM25: gotowe -- punkty z wagami sparse",
+        "BM25: ready -- points with sparse weights",
         updated=updated,
         collection=collection_name,
         skipped=skipped if skipped else None,

@@ -57,7 +57,7 @@ def _translate_s3_error(exc: Exception) -> DomainError:
         return ValidationError(detail)
 
     if isinstance(exc, (ConnectTimeoutError, ReadTimeoutError, BotoCoreError)):
-        return TransientError(f"Problem z połączeniem z S3: {exc}")
+        return TransientError(f"Connection problem with S3: {exc}")
 
     return DomainError(f"S3: {exc}")
 
@@ -87,7 +87,7 @@ class DataLoaderS3Service:
         self.s3_verify = self._resolve_s3_verify(ssl_verify, ca_bundle)
 
         if not self.aws_key or not self.aws_secret:
-            raise UnauthorizedError("Brak danych uwierzytelniających S3 (ustaw S3_AKID / S3_SK)")
+            raise UnauthorizedError("Missing S3 credentials (set S3_AKID / S3_SK)")
 
         self.session = boto3.Session(
             aws_access_key_id=self.aws_key,
@@ -96,7 +96,7 @@ class DataLoaderS3Service:
         )
 
         logger.info(
-            "Inicjalizacja S3Service",
+            "Initializing S3Service",
             endpoint=self.s3_endpoint or "<aws-default>",
             verify=str(self.s3_verify),
         )
@@ -185,7 +185,7 @@ class DataLoaderS3Service:
                         yield key
 
         except Exception as e:
-            logger.error("Błąd listowania obiektów S3", error=str(e))
+            logger.error("Error listing S3 objects", error=str(e))
             raise _translate_s3_error(e) from e
 
     def _decode_text(self, data: bytes, *, allow_replacement: bool = False) -> str:
@@ -217,7 +217,7 @@ class DataLoaderS3Service:
                 etag=self._normalize_etag(response.get("ETag")),
             )
         except Exception as e:
-            logger.error("Błąd pobierania obiektu S3", object_key=object_key, error=str(e))
+            logger.error("Error fetching the S3 object", object_key=object_key, error=str(e))
             raise _translate_s3_error(e) from e
 
     def download_text(self, bucket_name: str, object_key: str) -> str:
@@ -252,7 +252,7 @@ class DataLoaderS3Service:
             )
         except Exception as e:
             logger.error(
-                "Błąd pobierania zakresu obiektu S3",
+                "Error fetching an S3 object range",
                 object_key=object_key,
                 range_header=range_header,
                 error=str(e),
@@ -265,7 +265,7 @@ class DataLoaderS3Service:
             body: bytes = response["Body"].read()
             return body
         except Exception as e:
-            logger.error("Błąd pobierania bajtów S3", error=str(e))
+            logger.error("Error fetching S3 bytes", error=str(e))
             raise _translate_s3_error(e) from e
 
     def upload_bytes(
@@ -295,5 +295,5 @@ class DataLoaderS3Service:
 
             self.s3_client.put_object(**put_kwargs)
         except Exception as e:
-            logger.error("Błąd zapisu do S3", key=key, error=str(e))
+            logger.error("Error writing to S3", key=key, error=str(e))
             raise _translate_s3_error(e) from e

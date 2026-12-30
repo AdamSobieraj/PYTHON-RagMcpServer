@@ -19,7 +19,7 @@ def main() -> int:
     settings = get_settings()
     url = settings.qdrant_url
     if not url:
-        print("Brak QDRANT_URL/QDRANT_API w konfiguracji", file=sys.stderr)
+        print("Missing QDRANT_URL/QDRANT_API in configuration", file=sys.stderr)
         return 1
 
     from rag_mcp_server.adapters.clock.system import SystemClock

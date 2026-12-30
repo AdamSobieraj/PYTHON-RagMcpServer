@@ -79,7 +79,7 @@ def log_cost_usage(
         repo = get_repository()
         repo.insert_cost_metrics(metrics)
         logger.debug(
-            "Cost usage zapisane",
+            "Cost usage saved",
             section=section,
             model=model,
             input_tokens=input_tokens,
@@ -87,4 +87,4 @@ def log_cost_usage(
             estimated=estimated,
         )
     except Exception as e:
-        logger.warning("Zapis cost usage nie powiodl sie (non-fatal)", error=str(e))
+        logger.warning("Cost usage save failed (non-fatal)", error=str(e))

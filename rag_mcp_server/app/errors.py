@@ -2,7 +2,7 @@
 
 MCP tools return strings (not structured HTTP responses), so the delivery
 layer catches ``DomainError`` subclasses raised by the services and
-translates them into short, operator-readable Polish messages. The
+translates them into short, operator-readable English messages. The
 detailed technical message from the domain error is kept as context.
 """
 
@@ -20,13 +20,13 @@ def format_tool_error(error: DomainError) -> str:
     """Build the user-facing tool result for a domain error."""
     message = error.message
     if isinstance(error, NotFoundError):
-        return f"Nie znaleziono zasobu: {message}"
+        return f"Resource not found: {message}"
     if isinstance(error, UnauthorizedError):
-        return f"Brak dostępu: {message}"
+        return f"Access denied: {message}"
     if isinstance(error, TransientError):
-        return f"Usługa jest tymczasowo niedostępna, spróbuj ponownie za chwilę. {message}"
+        return f"The service is temporarily unavailable, please try again in a moment. {message}"
     if isinstance(error, ValidationError):
-        return f"Nieprawidłowe parametry: {message}"
+        return f"Invalid parameters: {message}"
     if isinstance(error, ConflictError):
-        return f"Konflikt: {message}"
-    return f"Błąd: {message}"
+        return f"Conflict: {message}"
+    return f"Error: {message}"

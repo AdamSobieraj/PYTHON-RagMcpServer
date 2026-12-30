@@ -20,18 +20,18 @@ def validate_outbound_url(url: str) -> str:
 
     candidate = (url or "").strip()
     if not candidate:
-        raise ValidationError("URL wyjściowy nie może być pusty.")
+        raise ValidationError("The outbound URL cannot be empty.")
 
     try:
         parts = urlsplit(candidate)
     except ValueError as exc:
-        raise ValidationError(f"Nieprawidłowy URL wyjściowy: {url!r}") from exc
+        raise ValidationError(f"Invalid outbound URL: {url!r}") from exc
 
     if parts.scheme.lower() not in ALLOWED_SCHEMES:
         allowed = ", ".join(ALLOWED_SCHEMES)
-        raise ValidationError(f"Schemat URL nie dozwolony: {parts.scheme!r} (dozwolone: {allowed}).")
+        raise ValidationError(f"URL scheme not allowed: {parts.scheme!r} (allowed: {allowed}).")
 
     if not parts.hostname:
-        raise ValidationError(f"URL wyjściowy musi zawierać host: {url!r}")
+        raise ValidationError(f"The outbound URL must contain a host: {url!r}")
 
     return candidate

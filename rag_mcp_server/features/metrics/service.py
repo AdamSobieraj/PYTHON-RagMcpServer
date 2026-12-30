@@ -57,9 +57,9 @@ class MetricsCollector:
             # it's Postgres or File!
             self._repository = get_repository()
             self._resolved = True
-            logger.info("Metrics collector zainicjalizowany")
+            logger.info("Metrics collector initialized")
         except Exception as e:
-            logger.error("Nie można zainicjalizować repository", error=str(e))
+            logger.error("Could not initialize repository", error=str(e))
             self._repository = None
 
         return self._repository
@@ -89,17 +89,17 @@ class MetricsCollector:
 
             if record_id:
                 logger.info(
-                    "Zapisano metryki retrieval",
+                    "Retrieval metrics saved",
                     query=metrics.query[:50],
                     results=metrics.num_results,
                     avg_score=metrics.avg_score,
                     latency_ms=metrics.latency_ms,
                 )
             else:
-                logger.warning("Nie udało się zapisać metryk retrieval")
+                logger.warning("Failed to save retrieval metrics")
 
         except Exception as e:
-            logger.error("Błąd zapisu metryk retrieval", error=str(e))
+            logger.error("Error saving retrieval metrics", error=str(e))
 
     def log_generation(self, metrics: GenerationMetrics, retrieval_id: Optional[int] = None) -> Optional[int]:
         """
@@ -115,14 +115,14 @@ class MetricsCollector:
             record_id = repository.insert_generation_metrics(metrics, retrieval_id)
 
             if record_id:
-                logger.info("Zapisano metryki generation", query=metrics.query[:50], latency_ms=metrics.latency_ms)
+                logger.info("Generation metrics saved", query=metrics.query[:50], latency_ms=metrics.latency_ms)
             else:
-                logger.warning("Nie udało się zapisać metryk generation")
+                logger.warning("Failed to save generation metrics")
 
             return record_id
 
         except Exception as e:
-            logger.error("Błąd zapisu metryk generation", error=str(e))
+            logger.error("Error saving generation metrics", error=str(e))
             return None
 
     def log_full_rag(self, metrics: FullRAGMetrics) -> None:
@@ -135,12 +135,12 @@ class MetricsCollector:
             record_id = repository.insert_full_metrics(metrics)
 
             if record_id:
-                logger.info("Zapisano metryki full RAG", total_latency_ms=metrics.total_latency_ms)
+                logger.info("Full RAG metrics saved", total_latency_ms=metrics.total_latency_ms)
             else:
-                logger.warning("Nie udało się zapisać full metrics")
+                logger.warning("Failed to save full metrics")
 
         except Exception as e:
-            logger.error("Błąd zapisu full metrics", error=str(e))
+            logger.error("Error saving full metrics", error=str(e))
 
     def log_chunking(self, metrics: ChunkingRunMetrics) -> None:
         """Save chunking metrics (via the interface!)"""
@@ -153,7 +153,7 @@ class MetricsCollector:
 
             if record_id:
                 logger.info(
-                    "Zapisano metryki chunkingu",
+                    "Chunking metrics saved",
                     experiment=metrics.experiment_id,
                     strategy=metrics.strategy,
                     source=metrics.source,
@@ -161,10 +161,10 @@ class MetricsCollector:
                     total_ms=metrics.total_ms,
                 )
             else:
-                logger.warning("Nie udało się zapisać metryk chunkingu")
+                logger.warning("Failed to save chunking metrics")
 
         except Exception as e:
-            logger.error("Błąd zapisu metryk chunkingu", error=str(e))
+            logger.error("Error saving chunking metrics", error=str(e))
 
     def close(self) -> None:
         """Close connections"""
@@ -237,7 +237,7 @@ def log_full_rag_for_turn(
                 rows = repository.get_retrieval_metrics(limit=20)
                 row = next((r for r in rows if _matches_query(r, query, now_impl)), None)
             except Exception as e:
-                logger.debug("Odczyt retrieval metrics nieudany", error=str(e))
+                logger.debug("Retrieval metrics read failed", error=str(e))
 
         retrieval_id = row.id if row is not None else None
 
@@ -253,7 +253,7 @@ def log_full_rag_for_turn(
 
         # 3) full metrics - only if the turn queried the database
         if row is None:
-            logger.debug("Brak wiersza retrieval - pomijam full metrics", query=query)
+            logger.debug("No retrieval row - skipping full metrics", query=query)
             return
 
         full = FullRAGMetrics(
@@ -266,4 +266,4 @@ def log_full_rag_for_turn(
         metrics_collector.log_full_rag(full)
 
     except Exception as e:
-        logger.error("Błąd zapisu metryk tury RAG", error=str(e))
+        logger.error("Error saving RAG turn metrics", error=str(e))

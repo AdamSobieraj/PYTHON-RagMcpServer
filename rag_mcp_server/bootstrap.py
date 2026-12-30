@@ -49,7 +49,7 @@ def create_metrics_repository(
     if storage_type is None:
         storage_type = get_profiled_config().get_str("metrics.storage", "file").lower()
 
-    logger.info("Tworzenie metrics repository", storage_type=storage_type)
+    logger.info("Creating metrics repository", storage_type=storage_type)
 
     if storage_type == "postgres":
         from rag_mcp_server.adapters.db.metrics_postgres import PostgresMetricsRepository
@@ -63,7 +63,7 @@ def create_metrics_repository(
             file_path = get_profiled_config().get_str("metrics.file_path", "rag_metrics.jsonl")
         return FileMetricsRepository(file_path, clock=get_clock())
 
-    raise ValueError(f"Nieznany typ storage: {storage_type}. Wspierane: postgres, file")
+    raise ValueError(f"Unknown storage type: {storage_type}. Supported: postgres, file")
 
 
 def get_repository(storage_type: Optional[str] = None) -> IMetricsRepository:
@@ -140,7 +140,7 @@ def get_embedder() -> Embeddings:
     """Get the singleton embeddings adapter (created on first call)."""
     global _embedder
     if _embedder is None:
-        logger.info("Inicjalizacja LocalEmbeddingClient")
+        logger.info("Initializing LocalEmbeddingClient")
         _embedder = create_embedder()
     return _embedder
 
@@ -150,7 +150,7 @@ def create_query_engine() -> RetrievalEngine:
     from rag_mcp_server.adapters.qdrant.query import QdrantQueryEngine
 
     settings = get_settings()
-    logger.info("Łączenie z Qdrant", url=settings.qdrant_url)
+    logger.info("Connecting to Qdrant", url=settings.qdrant_url)
     return QdrantQueryEngine(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
 
 
