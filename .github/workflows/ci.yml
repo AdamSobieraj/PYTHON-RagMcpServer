@@ -1,0 +1,87 @@
+name: CI
+
+# PYTHON-RagMcpServer — fast feedback gate (CLAUDE.md: lint/typecheck/tests
+# run before any image build). One workflow per concern:
+#   ci.yml          — lockfile, ruff, mypy, tests, app-factory smoke
+#   security.yml    — gitleaks, dependency audit, semgrep, Trivy (filesystem)
+#   integration.yml — Docker tier (Testcontainers: Postgres, Qdrant)
+#   e2e.yml         — built image + MCP journeys over streamable-HTTP
+#   release.yml     — tag-gated: gate -> build -> scan -> GHCR -> release
+#
+#   sonarqube (below) — CONDITIONAL: runs only when the repo has a
+#                SONAR_HOST_URL variable and a SONAR_TOKEN secret
+#                (Settings > Secrets and variables > Actions).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: ruff + mypy + testy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true # cache keyed on uv.lock
+
+      # Lockfile musi być zsynchronizowany z pyproject (Docker buduje z uv.lock).
+      - name: Verify lockfile is in sync
+        run: uv lock --check
+
+      # CLAUDE.md: uv sync --frozen; the dev extra provides ruff/mypy/pytest.
+      - name: Install dependencies (frozen)
+        run: uv sync --frozen --extra dev
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: mypy (strict)
+        run: uv run mypy
+
+      # Unit + contract + mocked integration tiers. The Testcontainers tier
+      # self-skips without Docker (tests/containers.py); `live` tests never
+      # run in CI (CLAUDE.md).
+      - name: Run tests
+        run: uv run pytest -q -m "not live"
+
+      # CLAUDE.md build smoke: the app factory must import and build.
+      - name: Build smoke (create the MCP server)
+        run: uv run python -c "from rag_mcp_server.app.server import create_mcp_server; create_mcp_server()"
+
+  sonarqube:
+    name: SonarQube analysis
+    # Conditional: only runs when the repo has a SONAR_HOST_URL variable and
+    # a SONAR_TOKEN secret configured.
+    if: vars.SONAR_HOST_URL != '' && secrets.SONAR_TOKEN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.projectKey=rag-mcp-server
+            -Dsonar.projectName=PYTHON-RagMcpServer
+            -Dsonar.sources=rag_mcp_server

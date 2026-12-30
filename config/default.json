@@ -1,0 +1,28 @@
+{
+  "app": {
+    "name": "RAG MCP Server",
+    "env": "default"
+  },
+  "vector_db": {
+    "collection_name": "iso20022_remote_70b",
+    "dimension": 768
+  },
+  "retrieval": {
+    "strategy": "dense",
+    "default_top_k": 10,
+    "hybrid_prefetch_limit": 50
+  },
+  "metrics": {
+    "storage": "file",
+    "file_path": "rag_metrics.jsonl"
+  },
+  "s3": {
+    "bucket": null,
+    "region": "eu-north-1",
+    "input_path": "business"
+  },
+  "logging": {
+    "level": "info",
+    "json_output": false
+  }
+}

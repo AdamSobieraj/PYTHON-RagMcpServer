@@ -1,0 +1,124 @@
+name: Security
+
+# CLAUDE.md security section:
+#   gitleaks          — pinned ruleset (.gitleaks.toml), reviewed allowlist only
+#   dependency audit  — pip-audit over the exact locked environment
+#   semgrep           — static analysis of src/ (findings are published as
+#                       SARIF and triaged in PR review — not silently ignored)
+#   trivy (fs)        — repository + lockfile scan (HIGH/CRITICAL = fail)
+# Runs on every PR, on main pushes, and weekly (staggered schedule).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly re-scan; staggered to avoid the GitHub scheduled-workflow burst
+    # at the top of the hour.
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+  security-events: write # SARIF upload
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: gitleaks (pinned ruleset)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full git history (CLAUDE.md): an already-committed secret still
+          # needs to surface, so PR scans run over the same history.
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o /tmp/gitleaks.tar.gz
+          # Verify the download against the checksum published on the release
+          # page — a corrupted or tampered binary must never run.
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz' | sha256sum --check -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install /tmp/gitleaks /usr/local/bin/gitleaks
+
+      - name: Scan for secrets
+        # Pinned ruleset: .gitleaks.toml (curated rules + reviewed allowlist,
+        # never disabled globally). --redact masks detected values so they
+        # are not echoed into logs.
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --no-banner --exit-code 1
+
+  dependencies:
+    name: dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies (frozen)
+        run: uv sync --frozen --extra dev
+
+      # Audits the exact locked environment; pip-audit is installed
+      # ephemerally (--with), not added as a project dependency.
+      - name: Dependency audit (pip-audit)
+        run: uv run --with pip-audit pip-audit
+
+  semgrep:
+    name: semgrep static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      # semgrep is installed ephemerally (--with), not a project dependency.
+      # --config auto resolves the Python ruleset. Findings are published as
+      # SARIF for triage in PR review (CLAUDE.md: triaged, not silently
+      # ignored) — the check does not hard-fail on findings.
+      - name: Semgrep scan
+        run: uv run --with semgrep semgrep --config auto --sarif --output semgrep.sarif rag_mcp_server tests
+
+      - name: Upload Semgrep SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: semgrep.sarif
+
+  trivy-filesystem:
+    name: trivy filesystem scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Trivy filesystem scan (repository + lockfile)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-filesystem.sarif
+
+      - name: Publish filesystem scan report
+        if: always()
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-filesystem.sarif
+          category: trivy-filesystem

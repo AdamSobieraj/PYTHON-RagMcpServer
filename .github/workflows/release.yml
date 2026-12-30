@@ -1,0 +1,232 @@
+name: Release
+
+# CLAUDE.md: trigger on version tag v*. The release is never rebuilt per
+# environment — one gate, one image, promoted as the same artifact:
+#   git tag v1.2.3 && git push origin v1.2.3
+#     -> gate    (full quality gate — mirror of ci.yml, must pass first)
+#     -> build   (multi-stage Dockerfile, buildx + GHA cache)
+#     -> scan    (Trivy image scan, fail on HIGH/CRITICAL — BEFORE push)
+#     -> push    (ghcr.io/<owner>/<repo>:v1.2.3 + :<full-SHA> + :latest)
+#     -> export  (MCP tool schemas — this service's data contract)
+#     -> SBOM    (syft, checksum-verified binary, CycloneDX + sha256)
+#     -> sign    (cosign keyless, bound to the GitHub OIDC identity)
+#     -> release (GitHub Release with notes + artifacts)
+#
+# Verify the signature from a workstation:
+#   cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+#     ghcr.io/<owner>/<repo>:v1.2.3
+#
+# Notes:
+#   - The repo name is lowercased in the shell because GHCR image names
+#     must be lowercase (Actions expressions have no toLower).
+#   - Consumers of a *private* GHCR package need pull access granted to
+#     them (Settings > Packages > <image> > Visibility / access).
+#   - Re-running a release is safe: signing re-signs, the GitHub Release
+#     step uploads with --clobber instead of failing on the existing one.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Never cancel a release in flight — a half-pushed image is worse than a
+  # clean retry on the next tag push.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # CLAUDE.md: the full ci.yml gate runs before anything is published.
+  # Tag pushes do not trigger ci.yml (main/PR only), so it is mirrored here.
+  gate:
+    name: Quality gate (mirror of ci)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true # cache keyed on uv.lock
+
+      - name: Verify lockfile is in sync
+        run: uv lock --check
+
+      - name: Install dependencies (frozen)
+        run: uv sync --frozen --extra dev
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: mypy (strict)
+        run: uv run mypy
+
+      - name: Run tests
+        run: uv run pytest -q -m "not live"
+
+      - name: Build smoke (create the MCP server)
+        run: uv run python -c "from rag_mcp_server.app.server import create_mcp_server; create_mcp_server()"
+
+  publish:
+    name: Build, scan, push, SBOM, sign, release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: gate
+    # Job-level overrides:
+    #   contents: write - create the GitHub Release
+    #   packages: write - push the image to ghcr.io
+    #   id-token: write - keyless cosign signing (OIDC token exchange)
+    #   security-events: write - publish the Trivy image SARIF
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the release image (no push yet)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: python-rag-mcp-server:release
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+
+      # Scan BEFORE the image leaves the runner — a vulnerable image must
+      # never land in the registry, even transiently.
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: python-rag-mcp-server:release
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-image.sarif
+
+      - name: Publish image scan report
+        if: always()
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+
+      # Export the MCP tool schemas (this service's data contract, the
+      # OpenAPI-equivalent) as a release artifact. `uv sync --frozen --no-dev`
+      # installs the project itself, so importlib.metadata reports the real
+      # version in the document.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install runtime dependencies (frozen)
+        run: uv sync --frozen --no-dev
+
+      - name: Export MCP tool schemas
+        run: uv run python -m rag_mcp_server.scripts.export_mcp_tools --output mcp-tools.json
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and push to GHCR
+        run: |
+          # GHCR image names must be lowercase — the repository name is
+          # lowercased in the shell.
+          REPO="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          IMAGE="ghcr.io/${REPO}"
+          docker tag "python-rag-mcp-server:release" "${IMAGE}:${GITHUB_REF_NAME}"
+          docker tag "python-rag-mcp-server:release" "${IMAGE}:${GITHUB_SHA}"
+          docker tag "python-rag-mcp-server:release" "${IMAGE}:latest"
+          docker push "${IMAGE}:${GITHUB_REF_NAME}"
+          docker push "${IMAGE}:${GITHUB_SHA}"
+          docker push "${IMAGE}:latest"
+
+      # SBOM (CycloneDX) for the published image, plus its checksum so a
+      # consumer can verify the artifact file itself.
+      - name: Generate SBOM (syft)
+        run: |
+          curl -fsSL https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz -o /tmp/syft.tar.gz
+          echo 'ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  /tmp/syft.tar.gz' | sha256sum --check -
+          tar -xzf /tmp/syft.tar.gz -C /tmp syft
+          sudo install /tmp/syft /usr/local/bin/syft
+          # The runner has a Docker daemon, so syft reads the image we just
+          # built locally instead of pulling it from GHCR.
+          syft scan "python-rag-mcp-server:release" \
+            --output cyclonedx-json=sbom.cyclonedx.json
+          sha256sum sbom.cyclonedx.json > sbom.cyclonedx.json.sha256
+
+      - name: Upload SBOM (workflow artifact)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: |
+            sbom.cyclonedx.json
+            sbom.cyclonedx.json.sha256
+          retention-days: 90
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          version: 'v3.1.6'
+
+      # Keyless signing: the signature is bound to the GitHub OIDC identity
+      # of this workflow run. Signing is idempotent — re-running re-signs.
+      - name: Sign the image (cosign, keyless)
+        run: |
+          REPO="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          IMAGE="ghcr.io/${REPO}"
+          cosign sign --yes "${IMAGE}:${GITHUB_REF_NAME}"
+          cosign sign --yes "${IMAGE}:${GITHUB_SHA}"
+          cosign sign --yes "${IMAGE}:latest"
+
+      # GitHub Release with notes + the release artifacts. Idempotent: a
+      # re-run uploads with --clobber to the existing release instead of
+      # failing on the already-created one.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REPO="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          IMAGE="ghcr.io/${REPO}"
+          NOTES="Docker image: ${IMAGE}:${GITHUB_REF_NAME}
+
+          Also tagged: ${IMAGE}:${GITHUB_SHA} and ${IMAGE}:latest
+
+          Artifacts:
+          - mcp-tools.json — exported MCP tool schemas (data contract)
+          - sbom.cyclonedx.json (+ sha256) — SBOM of the published image
+
+          Verify the signature:
+            cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com ${IMAGE}:${GITHUB_REF_NAME}"
+          ARTIFACTS="mcp-tools.json sbom.cyclonedx.json sbom.cyclonedx.json.sha256"
+          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" --clobber ${ARTIFACTS}
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "Release ${GITHUB_REF_NAME}" \
+              --notes "${NOTES}" \
+              --prerelease-if-needed \
+              ${ARTIFACTS}
+          fi

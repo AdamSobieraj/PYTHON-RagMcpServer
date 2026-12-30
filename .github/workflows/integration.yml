@@ -1,0 +1,92 @@
+name: Integration (Docker tier)
+
+# CLAUDE.md: Testcontainers tier — real Postgres/Qdrant, run only when a
+# fake cannot faithfully reproduce the behavior under test (shared contract
+# suites parameterized over fake + real). Runs only when a PR touches code
+# under test that requires real dependencies.
+#
+# Container image tags are pinned in tests/containers.py (never ad-hoc
+# strings in tests). Teardown is automatic via Testcontainers (ryuk) — and
+# this workflow FAILS if any container survives the run.
+
+on:
+  pull_request:
+    paths:
+      - "tests/integration/**"
+      - "tests/contracts/**"
+      - "tests/fakes/**"
+      - "tests/containers.py"
+      - "rag_mcp_server/adapters/**"
+      - "rag_mcp_server/ports/**"
+      - "rag_mcp_server/domain/**"
+      - "rag_mcp_server/schemas/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/integration/**"
+      - "tests/contracts/**"
+      - "tests/fakes/**"
+      - "tests/containers.py"
+      - "rag_mcp_server/adapters/**"
+      - "rag_mcp_server/ports/**"
+      - "rag_mcp_server/domain/**"
+      - "rag_mcp_server/schemas/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-tier:
+    name: Testcontainers (Postgres + Qdrant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies (frozen)
+        run: uv sync --frozen --extra dev
+
+      - name: Record container baseline
+        run: docker ps -q | wc -l > /tmp/container_baseline
+
+      # The docker-marked suites self-skip when Docker is unavailable
+      # (tests/containers.py); on GitHub runners it is available, so the
+      # real Postgres/Qdrant contract suites run here.
+      - name: Run the Testcontainers tier
+        run: uv run pytest tests/integration -q -m "not live"
+
+      - name: Fail if leftover containers survive the test run
+        # CLAUDE.md: no containers may survive a test run — CI fails if
+        # leftovers are detected. Ryuk (started by testcontainers) reaps
+        # containers asynchronously, so poll for the condition instead of
+        # waiting blindly.
+        run: |
+          BEFORE="$(cat /tmp/container_baseline)"
+          AFTER=""
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            AFTER="$(docker ps -q | wc -l)"
+            if [ "$AFTER" -le "$BEFORE" ]; then break; fi
+            sleep 5
+          done
+          echo "containers before=$BEFORE after=$AFTER"
+          test "$AFTER" -le "$BEFORE"
+
+      - name: Report leftover containers
+        if: failure()
+        run: docker ps -a --format 'table {{.ID}}\t{{.Image}}\t{{.Status}}' || true

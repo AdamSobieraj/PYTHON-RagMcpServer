@@ -1,0 +1,11 @@
+{
+  "app": {
+    "env": "dev"
+  },
+  "vector_db": {
+    "collection_name": "iso20022_business"
+  },
+  "s3": {
+    "input_path": "general_markdown"
+  }
+}

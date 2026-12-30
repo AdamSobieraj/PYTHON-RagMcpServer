@@ -1,0 +1,135 @@
+# PYTHON-RagMcpServer — pinned gitleaks ruleset (CLAUDE.md, security section).
+#
+# Rules are pinned in this file (not inherited from gitleaks built-in
+# defaults) so that scan behavior is stable and reviewable; the gitleaks
+# binary version is pinned separately in .github/workflows/security.yml
+# (checksum-verified download).
+#
+# CLAUDE.md: "baseline allowlist only for reviewed false positives — never
+# disabled globally." Every [allowlist] entry below carries its justification.
+
+title = "PYTHON-RagMcpServer gitleaks ruleset"
+
+# This pinned ruleset REPLACES gitleaks' built-in defaults (including their
+# scan exclusions), so the common vendor/toolchain paths are re-declared here.
+# These are caches/dependencies, not project code.
+[scan]
+exclude-paths = [
+  '''(^|/)\.venv/''',
+  '''(^|/)\.mypy_cache/''',
+  '''(^|/)\.ruff_cache/''',
+  '''(^|/)\.pytest_cache/''',
+  '''(^|/)__pycache__/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)vendor/''',
+  '''\.pyc$''',
+  '''\.coverage$''',
+]
+
+[allowlist]
+description = "Reviewed false positives only — each entry is justified (CLAUDE.md)"
+paths = [
+  # Ephemeral Testcontainers tier: this password is disposable (fresh
+  # container per test session, destroyed by ryuk) — not a real credential.
+  '''tests/integration/test_metrics_repository_postgres\.py''',
+]
+
+# --- Key material ------------------------------------------------------------
+
+[[rules]]
+id = "private-key"
+description = "PEM / SSH / PGP private key material"
+regex = '''-----BEGIN[ A-Z0-9]*PRIVATE KEY( BLOCK)?-----'''
+
+# --- Vendor / cloud tokens ----------------------------------------------------
+
+[[rules]]
+id = "aws-access-key-id"
+description = "AWS access key ID (AKIA/ASIA/AGPA/ABIA/ACCA prefixes)"
+regex = '''\b(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA|AGPA)[A-Z0-9]{16}\b'''
+
+[[rules]]
+id = "github-token"
+description = "GitHub PAT / OAuth / app / fine-grained tokens"
+# Note: no leading \b — the token often follows `_` (token=ghp_..., GITHUB_PAT=ghp_...),
+# and \b would not fire between two word characters.
+regex = '''gh[pousr]_[A-Za-z0-9]{16,}\b|github_pat_[A-Za-z0-9_]{16,}\b'''
+
+[[rules]]
+id = "google-api-key"
+description = "Google API key (AIza...)"
+regex = '''\bAIza[0-9A-Za-z_-]{35}\b'''
+
+[[rules]]
+id = "slack-token"
+description = "Slack bot/user/app/refresh tokens (xox...)"
+regex = '''\bxox[baprs]-[A-Za-z0-9-]{10,}\b'''
+
+[[rules]]
+id = "jwt"
+description = "JSON Web Token (three base64url segments, eyJ header)"
+regex = '''\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b'''
+
+[[rules]]
+id = "stripe-key"
+description = "Stripe secret/restricted keys (sk_live_, sk_test_, rk_...)"
+regex = '''\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{8,}\b'''
+
+[[rules]]
+id = "sendgrid-key"
+description = "SendGrid API key (SG....)"
+regex = '''\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b'''
+
+[[rules]]
+id = "npm-token"
+description = "NPM access token (npm_...)"
+regex = '''\bnpm_[A-Za-z0-9]{30,}\b'''
+
+[[rules]]
+id = "pypi-token"
+description = "PyPI API token (pypi-...)"
+regex = '''\bpypi-[A-Za-z0-9_-]{20,}\b'''
+
+[[rules]]
+id = "mailgun-key"
+description = "Mailgun API key (key-...)"
+regex = '''\bkey-[A-Za-z0-9]{32}\b'''
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Telegram bot token (<digits>:<35 chars>)"
+regex = '''\b\d{8,10}:[A-Za-z0-9_-]{35}\b'''
+
+[[rules]]
+id = "linear-api-key"
+description = "Linear API key (lin_api_...)"
+regex = '''\blin_api_[A-Za-z0-9]{20,}\b'''
+
+[[rules]]
+id = "twilio-key"
+description = "Twilio API key / account SID (SK/AC + 32 hex)"
+regex = '''\b[SKAC][0-9a-fA-F]{32}\b'''
+
+[[rules]]
+id = "digitalocean-token"
+description = "DigitalOcean personal access token (dop_v1_...)"
+regex = '''\bdop_v1_[A-Za-z0-9]{60,}\b'''
+
+[[rules]]
+id = "azure-storage-account-key"
+description = "Azure storage connection AccountKey"
+regex = '''(?i)AccountKey=[A-Za-z0-9+/=]{50,}'''
+
+# --- Connection strings / generic credentials ---------------------------------
+
+[[rules]]
+id = "dsn-embedded-password"
+description = "Database/queue DSN with an embedded password (scheme://user:pass@host)"
+regex = '''(?i)\b(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|amqp)://[^:\s/]+:[^@\s]{6,}@'''
+
+[[rules]]
+id = "quoted-credential-assignment"
+description = "Quoted credential assignment (password/token/api_key = \"literal\" with a value of 10+ chars)"
+# Note: no leading \b — the keyword is usually part of a longer identifier
+# (DB_PASSWORD=..., ANTHROPIC_AUTH_TOKEN=...) where \b would not fire.
+regex = '''(?i)(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|auth[_-]?key|client[_-]?secret)\s*=\s*['\"][A-Za-z0-9+/_-]{10,}['\"]'''

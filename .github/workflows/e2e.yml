@@ -1,0 +1,108 @@
+name: E2E (built image)
+
+# CLAUDE.md: critical journeys against the built app in Docker. For this
+# service (MCP over streamable-HTTP on :9000) the journey is:
+#   initialize handshake -> tools/list (3 tools) -> tools/call with
+#   structured content envelopes. The CI image has no seeded Qdrant/S3, so
+#   the tools/call assertions target the *envelope* (success text or the
+#   documented error text) — the point is: up, routed, graceful, never a
+#   5xx or an empty response.
+#
+# The journey client is tests/e2e/mcp_journey_client.py (rehearsed locally:
+# `uv run python -m rag_mcp_server --transport http` + the client script).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write # Trivy image SARIF
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: build -> scan -> run -> MCP journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image (no push — CI only validates the build)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: python-rag-mcp-server:e2e
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: python-rag-mcp-server:e2e
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-image.sarif
+
+      - name: Publish image scan report
+        if: always()
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+
+      - name: Start the built image
+        run: |
+          docker run -d --name rag-mcp-e2e --rm \
+            -e APP_PROFILE=default \
+            -p 127.0.0.1:9100:9000 \
+            python-rag-mcp-server:e2e
+
+      - name: Wait until the MCP endpoint answers
+        # Any HTTP response (2xx/4xx) means the server is up; 000 = no
+        # connection yet. The probe's initialize may create a session — it
+        # is harmless; the journey client starts its own.
+        run: |
+          ok=""
+          for _ in $(seq 1 60); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:9100/mcp \
+              -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+              -d '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"e2e-probe","version":"0.1.0"}}}' || true)"
+            if [ -n "$code" ] && [ "$code" != "000" ]; then ok=1; break; fi
+            sleep 1
+          done
+          if [ -z "$ok" ]; then docker logs rag-mcp-e2e; exit 1; fi
+          echo "MCP endpoint up (last HTTP status: $code)"
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      # Runtime dependencies only — the journey client needs httpx, which is
+      # a runtime dependency (no dev extra required).
+      - name: Install runtime dependencies (frozen)
+        run: uv sync --frozen --no-dev
+
+      - name: Run MCP journeys
+        run: uv run python tests/e2e/mcp_journey_client.py --base-url http://127.0.0.1:9100
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs rag-mcp-e2e || true
+
+      - name: Stop the container
+        if: always()
+        run: docker rm -f rag-mcp-e2e || true

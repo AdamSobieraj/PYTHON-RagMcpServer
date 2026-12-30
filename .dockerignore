@@ -1,0 +1,11 @@
+.env
+.env.example
+.git
+.idea
+.vscode
+__pycache__
+*.py[cod]
+.venv
+tests
+*.pem
+!root-ca.pem
