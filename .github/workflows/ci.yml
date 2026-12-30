@@ -67,15 +67,32 @@ jobs:
 
   sonarqube:
     name: SonarQube analysis
-    # Conditional: only runs when the repo has a SONAR_HOST_URL variable and
-    # a SONAR_TOKEN secret configured.
-    if: vars.SONAR_HOST_URL != '' && secrets.SONAR_TOKEN != ''
+    # Conditional: runs only when the repo has a SONAR_HOST_URL variable AND a
+    # SONAR_TOKEN secret (Settings > Secrets and variables > Actions).
+    # `secrets` is not usable inside an `if:` condition here, so the job gates on
+    # the non-secret `vars.SONAR_HOST_URL`, and the token presence is probed in a
+    # step (where `secrets` is allowed via `env:`) that the scan then gates on.
+    if: vars.SONAR_HOST_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
+      # `secrets` is available in `env:` but not in `if:` — surface the token's
+      # presence as a step output (never its value) so the scan can gate on it.
+      - name: Probe SONAR_TOKEN presence
+        id: token
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: SonarQube scan
+        if: steps.token.outputs.present == 'true'
         uses: SonarSource/sonarqube-scan@v7
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
