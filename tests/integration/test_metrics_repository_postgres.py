@@ -83,8 +83,9 @@ class PostgresMetricsRepositoryContractTests(unittest.TestCase, _MetricsReposito
         connection = _connect()
         try:
             with connection.cursor() as cursor:
-                for table in TABLES:
-                    cursor.execute(f"TRUNCATE {table} RESTART IDENTITY")
+                # Single statement + CASCADE: the schema has FKs (generation/full →
+                # retrieval), so per-table TRUNCATE fails with FeatureNotSupported.
+                cursor.execute(f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE")
             connection.commit()
         finally:
             connection.close()

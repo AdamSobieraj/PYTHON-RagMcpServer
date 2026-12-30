@@ -14,7 +14,7 @@ import subprocess
 
 # Pinned image tags (bump here only; Renovate/Dependabot-friendly single place).
 POSTGRES_IMAGE = "postgres:16-alpine"
-QDRANT_IMAGE = "qdrant/qdrant:v1.16.2"
+QDRANT_IMAGE = "qdrant/qdrant:v1.21.0"
 
 _docker_checked = False
 _docker_available = False

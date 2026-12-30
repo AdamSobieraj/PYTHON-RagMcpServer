@@ -46,8 +46,9 @@ class QdrantQueryEngineContractTests(unittest.TestCase, _RetrievalEngineContract
         client = QdrantClient(url=cls._url, timeout=10)
         cls._client = client
 
-        # One collection: dense 3-dim cosine + two known points.
-        client.create_collection(COLLECTION, vectors_config=VectorParams(size=3, distance=Distance.COSINE))
+        # One collection: dense 3-dim cosine named "dense" — the contract queries
+        # using using_dense_vector="dense", so the vector must carry that name.
+        client.create_collection(COLLECTION, vectors_config={"dense": VectorParams(size=3, distance=Distance.COSINE)})
         client.upsert(
             COLLECTION,
             points=[
