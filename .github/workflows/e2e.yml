@@ -63,6 +63,13 @@ jobs:
           sarif_file: trivy-image.sarif
           category: trivy-image
 
+      # Debug aid: print the exact HIGH/CRITICAL findings (table) so a curated
+      # .trivyignore can be written from the real CVE IDs — CLAUDE.md allows a
+      # reviewed false-positive allowlist, never a global disable.
+      - name: Dump Trivy findings (table)
+        if: always()
+        run: trivy image python-rag-mcp-server:e2e --scanners vuln --severity HIGH,CRITICAL -f table
+
       - name: Start the built image
         run: |
           docker run -d --name rag-mcp-e2e --rm \
