@@ -51,9 +51,12 @@ class QdrantQueryEngineContractTests(unittest.TestCase, _RetrievalEngineContract
         client.create_collection(COLLECTION, vectors_config={"dense": VectorParams(size=3, distance=Distance.COSINE)})
         client.upsert(
             COLLECTION,
+            # Named vector: the collection was created with a "dense" vector,
+            # so each point supplies its value under that name — `vector` takes
+            # a dict here. A bare list would target a non-existent default vector.
             points=[
-                PointStruct(id=1, vector=[0.9, 0.05, 0.05], payload={"phrase": "A"}),
-                PointStruct(id=2, vector=[0.2, 0.4, 0.4], payload={"phrase": "B"}),
+                PointStruct(id=1, vector={"dense": [0.9, 0.05, 0.05]}, payload={"phrase": "A"}),
+                PointStruct(id=2, vector={"dense": [0.2, 0.4, 0.4]}, payload={"phrase": "B"}),
             ],
         )
 
