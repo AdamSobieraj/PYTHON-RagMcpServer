@@ -1,5 +1,7 @@
 # PYTHON-RagMcpServer
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 **MCP service (retrieval)** — exposes the ISO 20022 knowledge base as MCP tools:
 vector search in Qdrant (`query_knowledge_base`) and fetching source documents from
 S3/MinIO (`get_s3_markdown_document`, `get_s3_markdown_document_range`).
@@ -192,3 +194,12 @@ Common rules: dependencies installed with `uv sync --frozen` (dev extras only wh
 there are tests/lints); images built once and promoted as the same artifact
 (per-environment rebuilds forbidden); secrets only from GitHub secrets — none in
 workflow files.
+
+## License
+
+Open source under the **MIT License** — a permissive license: you may use, modify,
+merge, publish, distribute, sublicense and sell the code (including commercially),
+with attribution and without warranty or liability on the authors. The full text
+lives in [`LICENSE`](LICENSE).
+
+Copyright (c) 2026 Adam Sobieraj

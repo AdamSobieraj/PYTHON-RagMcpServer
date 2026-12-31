@@ -3,6 +3,11 @@ name = "PYTHON-RagMcpServer"
 version = "0.1.0"
 description = "Knowledge-Base RAG MCP service (query_knowledge_base + S3 document tools)"
 readme = "README.md"
+# PEP 639: SPDX expression; single source of truth that packaging tools / `uv`
+# read. `license-files` bundles LICENSE into the sdist/wheel (per-PEP 638) so the
+# open-source license ships with the artifact.
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastmcp>=2.14.4",
