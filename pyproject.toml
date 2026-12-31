@@ -128,5 +128,8 @@ fail_under = 90
 check = "ruff format --check . && ruff check . && mypy && pytest"
 lint = "ruff format --check . && ruff check ."
 test = "pytest"
-test-integration = "pytest tests/integration"
+# --cov-fail-under=0: subset run (integration tier only). The whole-suite 90%
+# floor in [tool.coverage.report] does not apply to a subset; the 90% gate is
+# enforced on the full suite by `check` (and in ci.yml / release.yml).
+test-integration = "pytest tests/integration --cov-fail-under=0"
 format = "ruff format . && ruff check --fix ."
