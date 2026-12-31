@@ -12,9 +12,10 @@
 FROM rockylinux/rockylinux:9
 
 # --- Toolchain + trust store (run as root) ---------------------------------
-# ca-certificates: system trust store + update-ca-trust (RHEL's CA tooling).
-# curl + tar:       fetch & unpack the uv installer; curl is removed again below.
-RUN dnf -y install --setopt=install_weak_deps=False ca-certificates curl tar \
+# The Rocky 9 minimal base already ships ca-certificates, tar and curl (as
+# curl-minimal). Installing full `curl` conflicts with the base curl-minimal,
+# so we only (re)assert ca-certificates/tar and reuse the existing curl.
+RUN dnf -y install --setopt=install_weak_deps=False ca-certificates tar \
     && dnf clean all && rm -rf /var/cache/dnf
 
 # Local CA bundle (homelab S3/Qdrant) into the RHEL trust store.
@@ -33,12 +34,11 @@ WORKDIR /app
 RUN groupadd -g 1000 app && useradd -m -s /bin/sh -u 1000 -g 1000 app \
     && mkdir -p /home/app/.cache/uv && chown -R app:app /app /home/app
 
-# uv (static binary) into a shared location; drop curl immediately after.
+# uv (static binary) into a shared location. The base's curl-minimal fetches it.
 # RHEL 9 ships Python 3.9, so the interpreter is provided hermetically by uv
 # (a standalone CPython 3.12) rather than a distro modulestream.
 ENV UV_INSTALL_DIR=/usr/local/bin
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
-    && dnf remove -y curl && dnf clean all && rm -rf /var/cache/dnf
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh && uv --version
 
 USER app
 
